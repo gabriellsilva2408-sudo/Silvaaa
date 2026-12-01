@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080808">
+<title>Flix</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080808;color:white;
+ font-family:Arial,sans-serif;padding-bottom:75px
+}
+header{
+ background:#111;padding:17px;
+ display:flex;justify-content:space-between;
+ align-items:center;position:sticky;top:0;z-index:5
+}
+.logo{font-size:30px;font-weight:bold;color:#e50914}
+button{cursor:pointer;touch-action:manipulation}
+.search{
+ width:130px;padding:10px;border:0;
+ border-radius:20px;background:#292929;color:white
+}
+h2{font-size:19px;margin:20px 15px}
+.page{display:none;padding-top:5px}
+.page.active{display:block}
+.categories{
+ display:flex;overflow-x:auto;gap:8px;padding:10px
+}
+.cat{
+ border:0;border-radius:20px;padding:10px 15px;
+ background:#292929;color:white;white-space:nowrap
+}
+.cat.active{background:#e50914}
+.grid{
+ display:grid;grid-template-columns:repeat(3,1fr);
+ gap:12px;padding:12px
+}
+.movie{min-width:0}
+.poster{
+ width:100%;aspect-ratio:2/3;
+ object-fit:cover;border-radius:8px;background:#222
+}
+.movie h4{
+ font-size:12px;overflow:hidden;
+ white-space:nowrap;text-overflow:ellipsis
+}
+.movie small{color:#aaa}
+.empty{text-align:center;color:#aaa;padding:40px 15px}
+nav{
+ pointer-events:auto;
+ position:fixed;bottom:0;left:0;width:100%;
+ height:68px;background:#111;
+ display:flex;justify-content:space-around;
+ align-items:center;border-top:1px solid #333;z-index:10
+}
+nav button{
+ pointer-events:auto;
+ position:relative;
+ z-index:11;
+ border:0;background:none;color:#aaa;
+ font-size:10px;display:flex;flex-direction:column;
+ align-items:center;gap:5px;padding:8px
+}
+nav strong{font-size:21px}
+nav button.active{color:#e50914}
+.panel{
+ background:#181818;border:1px solid #333;
+ border-radius:12px;padding:16px;margin:15px
+}
+.action{
+ width:100%;padding:13px;margin-top:10px;
+ border:0;border-radius:8px;
+ background:#e50914;color:white;font-weight:bold
+}
+.action:disabled{opacity:.5}
+.secondary{background:#333}
+input,select,textarea{
+ width:100%;padding:12px;margin:7px 0;
+ border-radius:7px;border:1px solid #444;
+ background:#222;color:white
+}
+textarea{min-height:80px}
+.modal{
+ display:none;position:fixed;inset:0;
+ background:#000e;z-index:20;overflow:auto;padding:20px
+}
+.modalbox{
+ background:#181818;padding:18px;
+ border-radius:12px;margin:30px auto;max-width:450px
+}
+.close{
+ float:right;background:#333;color:white;
+ border:0;padding:9px;border-radius:6px
+}
+.player{
+ display:none;position:fixed;inset:0;
+ background:#080808;z-index:30;padding:15px;overflow:auto
+}
+.player video{
+ width:100%;max-height:65vh;margin-top:35px;background:black
+}
+.item{
+ display:flex;align-items:center;gap:12px;
+ background:#292929;padding:10px;margin:10px 0;
+ border-radius:8px
+}
+.item img{width:50px;height:65px;object-fit:cover}
+.item div{flex:1}
+.muted{color:#aaa;font-size:12px}
+.progress{
+ width:100%;height:8px;background:#333;
+ border-radius:10px;overflow:hidden;margin-top:12px
+}
+.progress div{
+ height:100%;width:0;background:#e50914;
+ transition:width .2s
+}
+</style>
+</head>
+
+<body>
+
+<header>
+ <div class="logo">FLIX</div>
+ <input class="search" id="search" placeholder="Buscar...">
+</header>
+
+<section id="home" class="page active">
+ <h2>Bem-vindo ao Flix 🍿</h2>
+ <div class="categories" id="categories"></div>
+ <h2>Catálogo</h2>
+ <div class="grid" id="catalog"></div>
+ <div class="empty" id="empty">
+ 🎬<br>Seu catálogo está vazio.
+ </div>
+</section>
+
+<section id="downloads" class="page">
+ <h2>⬇ Downloads</h2>
+ <div class="panel" id="downloadList"></div>
+</section>
+
+<section id="history" class="page">
+ <h2>🕒 Histórico</h2>
+ <div class="panel" id="historyList"></div>
+</section>
+
+<section id="account" class="page">
+ <h2>👤 Minha conta</h2>
+ <div class="panel">
+  <h3>Perfil Flix</h3>
+  <p>Bem-vindo ao seu aplicativo!</p>
+  <p class="muted">Criador: Gabriel Silva</p>
+ </div>
+</section>
+
+<section id="settings" class="page">
+
+ <h2>⚙ Configurações</h2>
+
+ <div class="panel">
+  <h3>Gerenciar catálogo</h3>
+  <button class="action" id="addButton">
+   ＋ Adicionar filme ou série
+  </button>
+  <button class="action secondary" id="removeButton">
+   Remover conteúdo
+  </button>
+ </div>
+
+ <div class="panel">
+  <h3>📦 Transferir vídeos</h3>
+  <p class="muted">
+   Salve todos os filmes, séries, vídeos e capas
+   em um único arquivo ZIP com vídeos e capas separados.
+  </p>
+
+  <button class="action" id="exportButton">
+   ⬇ EXPORTAR TODOS OS VÍDEOS
+  </button>
+
+  <button class="action secondary" id="importButton">
+   📂 IMPORTAR BACKUP
+  </button>
+
+  <input type="file" id="backupFile"
+   accept=".zip,application/zip" hidden>
+
+  <div class="progress">
+   <div id="progressBar"></div>
+  </div>
+
+  <p id="status" class="muted"></p>
+ </div>
+
+ <div class="panel">
+  <h3>Sobre</h3>
+  <p>Aplicativo: Flix</p>
+  <p>Versão: 4.0</p>
+  <p class="muted">Criador do app: Gabriel Silva</p>
+ </div>
+
+</section>
+
+<nav>
+ <button class="active" data-page="home">
+  <strong>⌂</strong>Início
+ </button>
+ <button data-page="downloads">
+  <strong>⇩</strong>Downloads
+ </button>
+ <button data-page="history">
+  <strong>◷</strong>Histórico
+ </button>
+ <button data-page="account">
+  <strong>♙</strong>Conta
+ </button>
+ <button data-page="settings">
+  <strong>⚙</strong>Config.
+ </button>
+</nav>
+
+<div class="modal" id="passwordModal">
+ <div class="modalbox">
+  <button class="close" data-close="passwordModal">X</button>
+  <h3>🔒 Senha de administrador</h3>
+  <input id="password" type="password"
+   placeholder="Digite a senha">
+  <button class="action" id="confirmPassword">Entrar</button>
+  <p id="passwordError"></p>
+ </div>
+</div>
+
+<div class="modal" id="addModal">
+ <div class="modalbox">
+  <button class="close" data-close="addModal">X</button>
+  <h3>Adicionar conteúdo</h3>
+
+  <label>Tipo</label>
+  <select id="type">
+   <option>Filme</option>
+   <option>Série</option>
+  </select>
+
+  <label>Nome</label>
+  <input id="title" placeholder="Nome do conteúdo">
+
+  <label>Categoria</label>
+  <select id="category">
+   <option>Ação</option>
+   <option>Comédia</option>
+   <option>Terror</option>
+   <option>Romance</option>
+   <option>Aventura</option>
+   <option>Drama</option>
+   <option>Ficção científica</option>
+   <option>Animação</option>
+   <option>Suspense</option>
+   <option>Documentário</option>
+   <option>Outros</option>
+  </select>
+
+  <label>Ano</label>
+  <input id="year" type="number" placeholder="Ano">
+
+  <label>Descrição</label>
+  <textarea id="description"></textarea>
+
+  <label>Capa</label>
+  <input id="posterFile" type="file" accept="image/*">
+
+  <label>Vídeo</label>
+  <input id="videoFile" type="file" accept="video/*">
+
+  <button class="action" id="saveButton">SALVAR</button>
+  <p id="addStatus" class="muted"></p>
+ </div>
+</div>
+
+<div class="modal" id="removeModal">
+ <div class="modalbox">
+  <button class="close" data-close="removeModal">X</button>
+  <h3>Remover conteúdos</h3>
+  <div id="removeList"></div>
+ </div>
+</div>
+
+<div class="player" id="player">
+ <button class="close" id="closePlayer">FECHAR</button>
+ <video id="video" controls playsinline></video>
+ <h2 id="playerTitle"></h2>
+ <p id="playerDescription" class="muted"></p>
+ <button class="action" id="downloadCurrent">
+  ⬇ Baixar vídeo
+ </button>
+</div>
+
+<script>
+/* Navegação de segurança: mantém o menu funcionando mesmo se outra parte do app falhar. */
+(function(){
+ document.addEventListener("click", function(event){
+  var button = event.target.closest("nav button[data-page]");
+  if(!button) return;
+  var pageId = button.getAttribute("data-page");
+  var page = document.getElementById(pageId);
+  if(!page) return;
+  document.querySelectorAll(".page").forEach(function(el){el.classList.remove("active");});
+  page.classList.add("active");
+  document.querySelectorAll("nav button").forEach(function(el){el.classList.remove("active");});
+  button.classList.add("active");
+ }, true);
+})();
+</script>
+<script>
+"use strict";
+
+const PASSWORD="4227435";
+const DB_NAME="FlixDatabase";
+const STORE="contents";
+
+let db;
+let contents=[];
+let currentId=null;
+let currentCategory="Todos";
+let historyList=[];
+
+const categories=[
+ "Todos","Ação","Comédia","Terror","Romance",
+ "Aventura","Drama","Ficção científica",
+ "Animação","Suspense","Documentário","Outros"
+];
+
+const $=id=>document.getElementById(id);
+
+/* BANCO DE DADOS */
+
+function openDB(){
+ return new Promise((resolve,reject)=>{
+  const request=indexedDB.open(DB_NAME,1);
+
+  request.onupgradeneeded=()=>{
+   const database=request.result;
+
+   if(!database.objectStoreNames.contains(STORE)){
+    database.createObjectStore(STORE,{
+     keyPath:"id",
+     autoIncrement:true
+    });
+   }
+  };
+
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+ });
+}
+
+function getAll(){
+ return new Promise((resolve,reject)=>{
+  const request=db.transaction(STORE,"readonly")
+   .objectStore(STORE).getAll();
+
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+ });
+}
+
+function saveItem(item){
+ return new Promise((resolve,reject)=>{
+  const request=db.transaction(STORE,"readwrite")
+   .objectStore(STORE).add(item);
+
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+ });
+}
+
+function deleteItem(id){
+ return new Promise((resolve,reject)=>{
+  const request=db.transaction(STORE,"readwrite")
+   .objectStore(STORE).delete(Number(id));
+
+  request.onsuccess=()=>resolve();
+  request.onerror=()=>reject(request.error);
+ });
+}
+
+function updateItem(item){
+ return new Promise((resolve,reject)=>{
+  const request=db.transaction(STORE,"readwrite")
+   .objectStore(STORE).put(item);
+
+  request.onsuccess=()=>resolve();
+  request.onerror=()=>reject(request.error);
+ });
+}
+
+async function refresh(){
+ contents=await getAll();
+ render();
+ renderDownloads();
+ renderHistory();
+}
+
+/* NAVEGAÇÃO */
+
+document.querySelectorAll("nav button").forEach(button=>{
+ button.addEventListener("click",()=>{
+  const page=button.dataset.page;
+
+  document.querySelectorAll(".page")
+   .forEach(p=>p.classList.remove("active"));
+
+  $(page).classList.add("active");
+
+  document.querySelectorAll("nav button")
+   .forEach(b=>b.classList.remove("active"));
+
+  button.classList.add("active");
+
+  if(page==="downloads")renderDownloads();
+  if(page==="history")renderHistory();
+ });
+});
+
+/* CATEGORIAS */
+
+function renderCategories(){
+ const box=$("categories");
+ box.innerHTML="";
+
+ categories.forEach(category=>{
+  const button=document.createElement("button");
+  button.className="cat";
+  button.textContent=category;
+
+  if(category===currentCategory){
+   button.classList.add("active");
+  }
+
+  button.addEventListener("click",()=>{
+   currentCategory=category;
+   renderCategories();
+   render();
+  });
+
+  box.appendChild(button);
+ });
+}
+
+/* CATÁLOGO */
+
+function render(){
+ const grid=$("catalog");
+ const search=$("search").value.toLowerCase();
+
+ grid.innerHTML="";
+
+ const filtered=contents.filter(item=>{
+  const categoryOK=
+   currentCategory==="Todos"||
+   item.category===currentCategory;
+
+  const searchOK=
+   (item.title||"").toLowerCase().includes(search);
+
+  return categoryOK&&searchOK;
+ });
+
+ $("empty").style.display=filtered.length?"none":"block";
+
+ filtered.forEach(item=>{
+  const card=document.createElement("div");
+  card.className="movie";
+
+  const img=document.createElement("img");
+  img.className="poster";
+  img.src=item.poster;
+
+  const title=document.createElement("h4");
+  title.textContent=item.title;
+
+  const info=document.createElement("small");
+  info.textContent=item.type+" • "+(item.year||"");
+
+  card.append(img,title,info);
+
+  card.addEventListener("click",()=>{
+   playContent(item.id);
+  });
+
+  grid.appendChild(card);
+ });
+}
+
+$("search").addEventListener("input",render);
+
+/* MODAIS */
+
+function openModal(id){
+ $(id).style.display="block";
+}
+
+function closeModal(id){
+ $(id).style.display="none";
+}
+
+document.querySelectorAll("[data-close]").forEach(button=>{
+ button.addEventListener("click",()=>{
+  closeModal(button.dataset.close);
+ });
+});
+
+/* ADMINISTRADOR */
+
+let adminAction="";
+
+$("addButton").addEventListener("click",()=>{
+ adminAction="add";
+ $("password").value="";
+ $("passwordError").textContent="";
+ openModal("passwordModal");
+});
+
+$("removeButton").addEventListener("click",()=>{
+ adminAction="remove";
+ $("password").value="";
+ $("passwordError").textContent="";
+ openModal("passwordModal");
+});
+
+$("confirmPassword").addEventListener("click",()=>{
+ if($("password").value!==PASSWORD){
+  $("passwordError").textContent="Senha incorreta!";
+  return;
+ }
+
+ closeModal("passwordModal");
+
+ if(adminAction==="add"){
+  openModal("addModal");
+ }else{
+  renderRemoveList();
+  openModal("removeModal");
+ }
+});
+
+/* ADICIONAR */
+
+function readFile(file){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+
+  reader.onload=()=>resolve(reader.result);
+  reader.onerror=()=>reject(reader.error);
+
+  reader.readAsDataURL(file);
+ });
+}
+
+$("saveButton").addEventListener("click",async()=>{
+ const title=$("title").value.trim();
+ const poster=$("posterFile").files[0];
+ const video=$("videoFile").files[0];
+
+ if(!title||!poster||!video){
+  $("addStatus").textContent=
+   "Preencha o nome, a capa e o vídeo.";
+  return;
+ }
+
+ if(!poster.type.startsWith("image/")||
+    !video.type.startsWith("video/")){
+  $("addStatus").textContent="Arquivos inválidos.";
+  return;
+ }
+
+ $("saveButton").disabled=true;
+ $("addStatus").textContent="Salvando...";
+
+ try{
+  const item={
+   title,
+   type:$("type").value,
+   category:$("category").value,
+   year:$("year").value,
+   description:$("description").value,
+   poster:await readFile(poster),
+   video,
+   downloaded:false,
+   date:Date.now()
+  };
+
+  await saveItem(item);
+  await refresh();
+
+  $("addStatus").textContent="Salvo com sucesso!";
+
+  setTimeout(()=>{
+   closeModal("addModal");
+
+   $("title").value="";
+   $("year").value="";
+   $("description").value="";
+   $("posterFile").value="";
+   $("videoFile").value="";
+   $("addStatus").textContent="";
+  },800);
+
+ }catch(error){
+  console.error(error);
+  $("addStatus").textContent="Erro ao salvar.";
+ }finally{
+  $("saveButton").disabled=false;
+ }
+});
+
+/* REMOVER */
+
+function renderRemoveList(){
+ const box=$("removeList");
+ box.innerHTML="";
+
+ if(!contents.length){
+  box.textContent="Nenhum conteúdo cadastrado.";
+  return;
+ }
+
+ contents.forEach(item=>{
+  const row=document.createElement("div");
+  row.className="item";
+
+  const name=document.createElement("div");
+  name.textContent=item.title;
+
+  const button=document.createElement("button");
+  button.textContent="Excluir";
+
+  button.addEventListener("click",async()=>{
+   if(confirm("Remover "+item.title+"?")){
+    await deleteItem(item.id);
+    await refresh();
+    renderRemoveList();
+   }
+  });
+
+  row.append(name,button);
+  box.appendChild(row);
+ });
+}
+
+/* PLAYER */
+
+function playContent(id){
+ const item=contents.find(x=>x.id===id);
+ if(!item)return;
+
+ currentId=id;
+
+ $("video").src=URL.createObjectURL(item.video);
+ $("playerTitle").textContent=item.title;
+ $("playerDescription").textContent=item.description||"";
+
+ $("player").style.display="block";
+
+ historyList=historyList.filter(x=>x.id!==id);
+
+ historyList.unshift({
+  id,
+  title:item.title,
+  poster:item.poster
+ });
+
+ historyList=historyList.slice(0,50);
+
+ saveHistory();
+ renderHistory();
+
+ $("video").play().catch(()=>{});
+}
+
+$("closePlayer").addEventListener("click",()=>{
+ $("video").pause();
+ $("video").removeAttribute("src");
+ $("video").load();
+ $("player").style.display="none";
+});
+
+/* DOWNLOAD INDIVIDUAL */
+
+function downloadBlob(blob,name){
+ if(!(blob instanceof Blob)||blob.size===0){
+  throw new Error("Arquivo vazio.");
+ }
+
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+
+ a.href=url;
+ a.download=name;
+ a.style.display="none";
+
+ document.body.appendChild(a);
+ a.click();
+
+ setTimeout(()=>{
+  a.remove();
+  URL.revokeObjectURL(url);
+ },300000);
+}
+
+$("downloadCurrent").addEventListener("click",async()=>{
+ const item=contents.find(x=>x.id===currentId);
+ if(!item)return;
+
+ try{
+  downloadBlob(item.video,item.title+".mp4");
+  item.downloaded=true;
+  await updateItem(item);
+  await refresh();
+ }catch(error){
+  alert("Não foi possível baixar o vídeo.");
+ }
+});
+
+/* DOWNLOADS */
+
+function renderDownloads(){
+ const box=$("downloadList");
+ box.innerHTML="";
+
+ const items=contents.filter(x=>x.downloaded);
+
+ if(!items.length){
+  box.textContent="Nenhum vídeo baixado.";
+  return;
+ }
+
+ items.forEach(item=>{
+  const button=document.createElement("button");
+  button.className="action";
+  button.textContent="▶ "+item.title;
+
+  button.addEventListener("click",()=>{
+   playContent(item.id);
+  });
+
+  box.appendChild(button);
+ });
+}
+
+/* HISTÓRICO */
+
+function saveHistory(){
+ try{
+  localStorage.setItem(
+   "flixHistory",
+   JSON.stringify(historyList)
+  );
+ }catch(e){}
+}
+
+function renderHistory(){
+ const box=$("historyList");
+ box.innerHTML="";
+
+ if(!historyList.length){
+  box.textContent="Nenhum vídeo assistido.";
+  return;
+ }
+
+ historyList.forEach(item=>{
+  const button=document.createElement("button");
+  button.className="action";
+  button.textContent="▶ "+item.title;
+
+  button.addEventListener("click",()=>{
+   if(contents.some(x=>x.id===item.id)){
+    playContent(item.id);
+   }
+  });
+
+  box.appendChild(button);
+ });
+}
+
+/* ==================================
+   BACKUP ZIP COMPLETO (SEM BASE64 PARA VÍDEOS)
+   O ZIP guarda os vídeos e capas como arquivos separados.
+================================== */
+const ZIP_ENCODER = new TextEncoder();
+function zipU16(n){ return new Uint8Array([n & 255,(n >>> 8) & 255]); }
+function zipU32(n){ return new Uint8Array([n & 255,(n >>> 8) & 255,(n >>> 16) & 255,(n >>> 24) & 255]); }
+function zipConcat(parts){ return new Blob(parts); }
+function crc32(bytes){
+ let crc=0xFFFFFFFF;
+ for(let i=0;i<bytes.length;i++){
+  crc^=bytes[i];
+  for(let j=0;j<8;j++) crc=(crc>>>1)^((crc&1)?0xEDB88320:0);
+ }
+ return (crc^0xFFFFFFFF)>>>0;
+}
+function dataURLToBlob(dataURL){
+ if(typeof dataURL!=='string'||!dataURL.startsWith('data:')) throw new Error('Capa inválida.');
+ const comma=dataURL.indexOf(',');
+ if(comma<0) throw new Error('Capa corrompida.');
+ const head=dataURL.slice(0,comma);
+ const mime=(head.match(/^data:([^;]+)/)||[])[1]||'image/jpeg';
+ const raw=atob(dataURL.slice(comma+1));
+ const bytes=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
+ return new Blob([bytes],{type:mime});
+}
+function extensionFor(type, fallback){
+ const map={'video/mp4':'mp4','video/webm':'webm','video/ogg':'ogv','video/quicktime':'mov','image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'};
+ return map[type]||fallback;
+}
+async function buildZip(entries,onProgress){
+ const localParts=[], centralParts=[];
+ let offset=0;
+ for(let i=0;i<entries.length;i++){
+  const entry=entries[i];
+  const nameBytes=ZIP_ENCODER.encode(entry.name);
+  const data=entry.blob;
+  if(!(data instanceof Blob)) throw new Error('Arquivo inválido: '+entry.name);
+  if(data.size>0xFFFFFFFF||offset>0xFFFFFFFF) throw new Error('Backup maior que o limite ZIP de 4 GB.');
+  const bytes=new Uint8Array(await data.arrayBuffer());
+  const crc=crc32(bytes), size=bytes.length;
+  const localHeader=zipConcat([
+   zipU32(0x04034b50),zipU16(20),zipU16(0x0800),zipU16(0),
+   zipU16(0),zipU16(0),zipU32(crc),zipU32(size),zipU32(size),
+   zipU16(nameBytes.length),zipU16(0),nameBytes
+  ]);
+  localParts.push(localHeader,data);
+  const central=zipConcat([
+   zipU32(0x02014b50),zipU16(20),zipU16(20),zipU16(0x0800),zipU16(0),
+   zipU16(0),zipU16(0),zipU32(crc),zipU32(size),zipU32(size),
+   zipU16(nameBytes.length),zipU16(0),zipU16(0),zipU16(0),zipU16(0),
+   zipU32(0),zipU32(offset),nameBytes
+  ]);
+  centralParts.push(central);
+  offset+=localHeader.size+size;
+  if(onProgress) onProgress(i+1,entries.length);
+ }
+ const centralSize=centralParts.reduce((n,b)=>n+b.size,0);
+ if(entries.length>65535||offset+centralSize>0xFFFFFFFF) throw new Error('Backup ZIP excede o limite deste formato.');
+ const end=zipConcat([
+  zipU32(0x06054b50),zipU16(0),zipU16(0),zipU16(entries.length),
+  zipU16(entries.length),zipU32(centralSize),zipU32(offset),zipU16(0)
+ ]);
+ return new Blob([...localParts,...centralParts,end],{type:'application/zip'});
+}
+async function exportBackup(){
+ const button=$('exportButton'),status=$('status'),progress=$('progressBar');
+ button.disabled=true; progress.style.width='0%';
+ try{
+  const items=await getAll();
+  if(!items.length){status.textContent='Não existem conteúdos para exportar.';return;}
+  const entries=[];
+  const manifest={app:'Flix',version:5,format:'Flix ZIP',createdAt:new Date().toISOString(),contents:[]};
+  for(let i=0;i<items.length;i++){
+   const item=items[i];
+   if(!(item.video instanceof Blob)||!item.video.size||!item.poster) throw new Error('O conteúdo '+(item.title||'sem nome')+' está sem vídeo ou capa.');
+   const id=String(item.id||i+1).replace(/[^a-zA-Z0-9_-]/g,'_');
+   const videoExt=extensionFor(item.video.type,'mp4');
+   const posterBlob=dataURLToBlob(item.poster);
+   const posterExt=extensionFor(posterBlob.type,'jpg');
+   const videoPath='videos/'+id+'.'+videoExt;
+   const posterPath='capas/'+id+'.'+posterExt;
+   entries.push({name:videoPath,blob:item.video},{name:posterPath,blob:posterBlob});
+   manifest.contents.push({title:item.title||'',type:item.type||'Filme',category:item.category||'Outros',year:item.year||'',description:item.description||'',videoPath,videoType:item.video.type||'video/mp4',posterPath,posterType:posterBlob.type||'image/jpeg',downloaded:!!item.downloaded,date:item.date||Date.now()});
+   status.textContent='Organizando '+(i+1)+' de '+items.length+' conteúdos...';
+  }
+  entries.unshift({name:'flix-backup.json',blob:new Blob([JSON.stringify(manifest,null,2)],{type:'application/json'})});
+  const zip=await buildZip(entries,(done,total)=>{
+   progress.style.width=Math.round(done/total*95)+'%';
+   status.textContent='Compactando arquivo '+done+' de '+total+'...';
+  });
+  downloadBlob(zip,'Flix-backup.zip');
+  progress.style.width='100%';
+  status.textContent='Backup ZIP criado com '+items.length+' conteúdos ('+(zip.size/1024/1024).toFixed(2)+' MB).';
+  alert('Backup ZIP preparado!\n\n'+items.length+' filmes/séries, vídeos e capas incluídos.\nO arquivo Flix-backup.zip está na pasta Downloads.');
+ }catch(error){
+  console.error(error);status.textContent='Falha na exportação: '+error.message;alert('Erro ao exportar:\n'+error.message);
+ }finally{button.disabled=false;}
+}
+$('exportButton').addEventListener('click',exportBackup);
+
+/* ==================================
+   LEITURA E IMPORTAÇÃO DO ZIP
+================================== */
+function readU16(view,offset){return view.getUint16(offset,true);}
+function readU32(view,offset){return view.getUint32(offset,true);}
+async function readZipEntries(file){
+ const bytes=await file.arrayBuffer(), view=new DataView(bytes);
+ const min=Math.max(0,bytes.byteLength-65557); let eocd=-1;
+ for(let p=bytes.byteLength-22;p>=min;p--){if(readU32(view,p)===0x06054b50){eocd=p;break;}}
+ if(eocd<0) throw new Error('O arquivo não parece ser um ZIP válido.');
+ const count=readU16(view,eocd+10), centralOffset=readU32(view,eocd+16);
+ if(count===0xFFFF||centralOffset===0xFFFFFFFF) throw new Error('ZIP de tamanho estendido não suportado.');
+ const decoder=new TextDecoder(), result=new Map(); let p=centralOffset;
+ for(let i=0;i<count;i++){
+  if(readU32(view,p)!==0x02014b50) throw new Error('Índice ZIP inválido.');
+  const method=readU16(view,p+10),compressed=readU32(view,p+20),nameLen=readU16(view,p+28),extraLen=readU16(view,p+30),commentLen=readU16(view,p+32),localOffset=readU32(view,p+42);
+  if(method!==0) throw new Error('Este ZIP usa compressão não suportada. Use um backup criado pelo próprio Flix.');
+  const name=decoder.decode(new Uint8Array(bytes,p+46,nameLen));
+  if(readU32(view,localOffset)!==0x04034b50) throw new Error('Arquivo ZIP interno inválido: '+name);
+  const localNameLen=readU16(view,localOffset+26),localExtraLen=readU16(view,localOffset+28);
+  const dataStart=localOffset+30+localNameLen+localExtraLen;
+  if(dataStart+compressed>bytes.byteLength) throw new Error('Arquivo incompleto dentro do ZIP: '+name);
+  result.set(name,new Blob([bytes.slice(dataStart,dataStart+compressed)]));
+  p+=46+nameLen+extraLen+commentLen;
+ }
+ return result;
+}
+$('importButton').addEventListener('click',()=>{
+ const input=$('backupFile');input.accept='.zip,application/zip';input.click();
+});
+$('backupFile').addEventListener('change',async event=>{
+ const file=event.target.files[0];if(!file)return;
+ const status=$('status'),progress=$('progressBar');
+ try{
+  status.textContent='Abrindo backup ZIP...';progress.style.width='5%';
+  const files=await readZipEntries(file);
+  const manifestBlob=files.get('flix-backup.json');
+  if(!manifestBlob) throw new Error('Não encontrei flix-backup.json dentro do ZIP.');
+  const manifest=JSON.parse(await manifestBlob.text());
+  if(manifest.app!=='Flix'||!Array.isArray(manifest.contents)) throw new Error('Este ZIP não é um backup válido do Flix.');
+  const total=manifest.contents.length;
+  if(!total) throw new Error('O backup não contém filmes ou séries.');
+  if(!confirm('Foram encontrados '+total+' conteúdos. Deseja importar todos? Os atuais serão mantidos.')) return;
+  let count=0;
+  for(let i=0;i<total;i++){
+   const item=manifest.contents[i];
+   const video=files.get(item.videoPath),poster=files.get(item.posterPath);
+   if(!item.title||!video||!video.size||!poster||!poster.size) throw new Error('Vídeo ou capa ausente no item '+(i+1)+'.');
+   const posterData=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(poster);});
+   await saveItem({title:item.title,type:item.type||'Filme',category:item.category||'Outros',year:item.year||'',description:item.description||'',poster:posterData,video:video,downloaded:!!item.downloaded,date:item.date||Date.now()});
+   count++;progress.style.width=Math.round(count/total*100)+'%';status.textContent='Importando '+count+' de '+total+'...';
+  }
+  await refresh();status.textContent=count+' conteúdos importados com sucesso!';
+  alert('Importação concluída!\n'+count+' filmes/séries recuperados.');
+ }catch(error){
+  console.error(error);status.textContent='Erro na importação: '+error.message;alert('Não foi possível importar:\n'+error.message);
+ }finally{event.target.value='';}
+});
+
+/* INICIALIZAÇÃO */
+
+async function init(){
+
+ try{
+
+  db=await openDB();
+
+  const saved=localStorage.getItem("flixHistory");
+
+  if(saved){
+   try{
+    historyList=JSON.parse(saved)||[];
+   }catch(e){
+    historyList=[];
+   }
+  }
+
+  await refresh();
+  renderCategories();
+
+ }catch(error){
+
+  console.error(error);
+
+  $("empty").textContent=
+   "Erro ao abrir o armazenamento do aplicativo.";
+ }
+}
+
+init();
+
+</script>
+</body>
+</html>
